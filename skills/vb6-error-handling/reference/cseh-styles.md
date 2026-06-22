@@ -8,8 +8,11 @@ documented so you can recognize and preserve them in existing code.
 
 **Marker:** `'CSEH: ErrRaise`
 
-**Behavior:** Logs the error, cleans up, re-raises via `Err.Raise` with a
-qualified source string and a custom `vbObjectError`-based error number.
+**Behavior:** Captures `Err.Number`/`Err.Description` into locals (before any
+statement that would reset `Err`), cleans up, then re-raises via `Err.Raise`
+preserving the original error number with a qualified source string.
+(`vbObjectError + <offset>` is used only when the procedure *originates* an
+error itself.)
 
 **Use for:** Utility functions, library routines, data access, any procedure
 called by other code.
@@ -18,13 +21,16 @@ called by other code.
 
 ```vb
 FunctionName_Err:
-    Dim sFunctionName_Err As String
+    ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+    Dim lFunctionName_ErrNum As Long
+    Dim sFunctionName_Err    As String
+    lFunctionName_ErrNum = Err.Number
     sFunctionName_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
-    
+
     Set objX = Nothing
     ExitMethod "modX", "FunctionName"
-    
-    Err.Raise vbObjectError + <offset>, "SampleApp.modX.FunctionName", sFunctionName_Err
+
+    Err.Raise lFunctionName_ErrNum, "SampleApp.modX.FunctionName", sFunctionName_Err
 ```
 
 ---

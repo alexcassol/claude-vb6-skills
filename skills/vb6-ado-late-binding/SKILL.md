@@ -217,14 +217,17 @@ GetActiveCustomer_Exit:
         Exit Function
 
 GetActiveCustomer_Err:
-        Dim sGetActiveCustomer_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lGetActiveCustomer_ErrNum As Long
+        Dim sGetActiveCustomer_Err    As String
+        lGetActiveCustomer_ErrNum = Err.Number
         sGetActiveCustomer_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         Set objCmd = Nothing
         Set objRs = Nothing
         ExitMethod "modDB", "GetActiveCustomer"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
+        Err.Raise lGetActiveCustomer_ErrNum, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
     '</EhFooter>
 End Function
 ```

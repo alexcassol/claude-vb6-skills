@@ -1,6 +1,6 @@
 ---
 name: vb6-error-handling
-description: Applies the CSEH (Code Style for Error Handler) pattern when adding or editing error handling in Visual Basic 6 procedures. Covers the structured On Error GoTo template with EhHeader/EhFooter regions, two CSEH styles (ErrRaise for utility functions that propagate to callers, and MsgBox for top-level UI procedures), line numbering (starting at 100, increments of 5) to enable Erl in error handlers, structured re-raise via Err.Raise with vbObjectError offset and qualified source string in App.Module.Procedure format, error message format including Err.Number, Err.Description and Erl, cleanup-before-raise discipline, and the legitimate use of On Error Resume Next strictly limited to cleanup and dispose routines. Activates whenever modifying VB6 procedures that have or need On Error handlers, the CSEH marker comment, numbered code lines, Err.Raise calls, or any discussion of error propagation, error logging, or fault tolerance in VB6.
+description: Applies the CSEH (Code Style for Error Handler) pattern when adding or editing error handling in Visual Basic 6 procedures. Covers the structured On Error GoTo template with EhHeader/EhFooter regions, two CSEH styles (ErrRaise for utility functions that propagate to callers, and MsgBox for top-level UI procedures), line numbering (starting at 100, increments of 5) to enable Erl in error handlers, the rule that Err.Number/Err.Description must be captured into local variables as the first statements of the handler because any executed statement (cleanup, ExitMethod, object teardown, or any procedure call) resets the Err object to 0/empty, structured re-raise via Err.Raise that preserves the original Err.Number when propagating a caught error (reserving vbObjectError offset for errors the procedure originates itself) with a qualified source string in App.Module.Procedure format, error message format including Err.Number, Err.Description and Erl, cleanup-before-raise discipline, and the legitimate use of On Error Resume Next strictly limited to cleanup and dispose routines. Activates whenever modifying VB6 procedures that have or need On Error handlers, the CSEH marker comment, numbered code lines, Err.Raise calls, or any discussion of error propagation, error logging, or fault tolerance in VB6.
 ---
 
 # VB6 Error Handling — CSEH Pattern
@@ -25,7 +25,7 @@ or remove the tags** — automation depends on them.
 
 | Style       | Marker             | Handler behavior                                                  | Use for                                  |
 | ----------- | ------------------ | ----------------------------------------------------------------- | ---------------------------------------- |
-| `ErrRaise`  | `'CSEH: ErrRaise`  | Re-raises with `Err.Raise vbObjectError + <offset>, ..., msg`     | Utility functions, library routines, any procedure called by other code |
+| `ErrRaise`  | `'CSEH: ErrRaise`  | Captures `Err` into locals, then re-raises the original `Err.Number` via `Err.Raise ..., msg` | Utility functions, library routines, any procedure called by other code |
 | `MsgBox`    | `'CSEH: MsgBox`    | Displays critical dialog and returns to caller without re-raising | Top-level UI event handlers, command buttons, menu items |
 
 **Default for new code: `ErrRaise`**. The `MsgBox` style is reserved for the
@@ -75,8 +75,11 @@ GetActiveCustomer_Exit:
         Exit Function
 
 GetActiveCustomer_Err:
-        Dim sGetActiveCustomer_Err As String
+        ' Capture Err state FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lGetActiveCustomer_ErrNum As Long
+        Dim sGetActiveCustomer_Err    As String
 
+        lGetActiveCustomer_ErrNum = Err.Number
         sGetActiveCustomer_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         ' clean up resources here
@@ -85,7 +88,7 @@ GetActiveCustomer_Err:
 
         ExitMethod "modDB", "GetActiveCustomer"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
+        Err.Raise lGetActiveCustomer_ErrNum, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
 
     '</EhFooter>
 End Function
@@ -101,15 +104,61 @@ End Function
    - `<Func>_Err` (error path)
 4. **`<Func>_Exit` falls through to `Exit Sub`/`Exit Function`** — never to the
    `_Err` label
-5. **Error message format**: `"Error: " & Err.Number & " - " & Err.Description
+5. **Capture `Err` state first**: the opening statements of `<Func>_Err` copy
+   `Err.Number` into a local and build the message string **before any other
+   statement runs**. Cleanup, `ExitMethod`, object teardown, or any procedure
+   call resets `Err` (see "Capture Err before cleanup" below)
+6. **Error message format**: `"Error: " & Err.Number & " - " & Err.Description
    & " (" & Erl & ")"`
-6. **Cleanup before raise**: every `Set ... = Nothing` happens before
+7. **Cleanup before raise**: every `Set ... = Nothing` happens before
    `Err.Raise`, not after (after is unreachable)
-7. **`ExitMethod` is called on both paths** — success and error — to keep the
+8. **`ExitMethod` is called on both paths** — success and error — to keep the
    trace stack consistent
-8. **`Err.Raise` source**: qualified as `<Application>.<Module>.<Procedure>`
-9. **`Err.Raise` number**: `vbObjectError + <offset>`, where `<offset>` is
-   chosen per procedure (see section 5)
+9. **`Err.Raise` source**: qualified as `<Application>.<Module>.<Procedure>`
+10. **`Err.Raise` number**: when **propagating** a caught error, re-raise the
+    original `Err.Number` captured in invariant 5; reserve
+    `vbObjectError + <offset>` for errors the procedure **originates** itself
+    (see section 5)
+
+### Capture Err before cleanup
+
+The opening statements of the `_Err` handler must copy `Err.Number` and
+`Err.Description` into locals. **Any** statement that runs afterwards — a
+`Set obj = Nothing` (which fires the object's `Class_Terminate`), `ExitMethod`,
+closing a recordset, or any call to a procedure that does its own error
+handling — can reset the `Err` object to `0` / `""`. Referencing `Err.Number`
+or `Err.Description` directly in the final `Err.Raise`, after cleanup has run,
+re-raises a blank error and the real failure is lost.
+
+❌ **Wrong — `Err` is read in `Err.Raise` after cleanup has already cleared it:**
+
+```vb
+BuildPagamentos_Err:
+        Set rsPag = Nothing
+        ExitMethod "clsFiscalApiEmitterNFe", "BuildPagamentos"
+        ' Err.Number / Err.Description are 0 / "" by now — a blank error is re-raised
+        Err.Raise Err.Number, "AutomatizeSis.clsFiscalApiEmitterNFe.BuildPagamentos", Err.Description
+```
+
+✅ **Right — capture into locals first, then clean up, then raise:**
+
+```vb
+BuildPagamentos_Err:
+        Dim lBuildPagamentos_ErrNum As Long
+        Dim sBuildPagamentos_Err    As String
+
+        lBuildPagamentos_ErrNum = Err.Number
+        sBuildPagamentos_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
+
+        Set rsPag = Nothing
+        ExitMethod "clsFiscalApiEmitterNFe", "BuildPagamentos"
+
+        Err.Raise lBuildPagamentos_ErrNum, "AutomatizeSis.clsFiscalApiEmitterNFe.BuildPagamentos", sBuildPagamentos_Err
+```
+
+The same rule applies to the `MsgBox` style: build the message string from
+`Err` **before** `MsgBoxCritical` and before falling through to `_Exit` (where
+`ExitMethod` runs).
 
 ## 3. MsgBox template
 
@@ -195,11 +244,28 @@ Skip numbering for:
 - One-liner utility functions
 - Computed-only functions with no side effects and minimal logic
 
-## 5. Variable Err.Raise offset
+## 5. Err.Raise number — propagate vs originate
 
-The error number passed to `Err.Raise` is `vbObjectError + <offset>`. The
-offset is chosen per procedure (or per error category, if the codebase
-catalogs them).
+Two different situations call `Err.Raise`, and they choose the number
+differently:
+
+- **Propagating** a caught error (the `_Err` handler re-raising what it
+  caught): re-raise the **original `Err.Number`**, captured into a local before
+  cleanup (see section 2). This keeps the true error code intact as it travels
+  up the stack, so the outermost handler logs the real failure — not a
+  re-stamped offset.
+- **Originating** an error (the procedure itself detects a fault and raises,
+  e.g. a failed validation or an empty mandatory recordset): use
+  `vbObjectError + <offset>`, where `<offset>` identifies the condition. Here
+  the procedure is *setting* `Err`, so there is nothing to capture first.
+
+```vb
+' Originating — the procedure decides this is an error:
+125     If objRs.EOF Then Err.Raise vbObjectError + 101, "SampleApp.modDB.GetActiveCustomer", "Customer not found"
+```
+
+For originated errors, the offset is chosen per procedure (or per error
+category, if the codebase catalogs them):
 
 | Approach                          | Pattern                                               |
 | --------------------------------- | ----------------------------------------------------- |
@@ -207,9 +273,9 @@ catalogs them).
 | Per-category (validation, db, IO) | Range allocation (e.g., 100-199 validation, 200-299 db) |
 | Fixed offset                      | Single offset across the codebase (less informative)  |
 
-In all cases, the **qualified source string** (`SampleApp.modDB.GetActiveCustomer`)
-carries the procedure identity, so the offset is supplementary. Per-procedure
-numbers help when an error code is logged without the message.
+In all cases the **qualified source string** (`SampleApp.modDB.GetActiveCustomer`)
+carries the procedure identity, and the `EnterMethod`/`ExitMethod` trace stack
+records the full call chain independently.
 
 ## 6. On Error Resume Next — only in cleanup
 
@@ -271,6 +337,7 @@ labels. The CSEH `_Exit`/`_Err` structure does not provide an automatic
 | ------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `On Error Resume Next` around a `For` loop with DB calls | Silently skips failed rows, produces partial state with no log           |
 | `Err.Raise` without cleanup before it                    | Recordsets and connections leak                                          |
+| `Err.Raise Err.Number, ..., Err.Description` after cleanup/`ExitMethod` | `Err` was already reset to `0`/`""` — a blank error propagates and the real failure is lost |
 | `ExitMethod` only in `_Exit`                             | Trace stack grows monotonically; future traces are wrong                 |
 | Unnumbered procedure with `Erl` in the handler           | `Erl` returns 0; production logs lose the line                           |
 | Empty `Err.Description` re-raised                        | Caller sees no message; first failure point is unidentifiable            |
@@ -287,6 +354,10 @@ labels. The CSEH `_Exit`/`_Err` structure does not provide an automatic
 - [ ] Both `_Exit` and `_Err` labels exist
 - [ ] `_Exit` falls through to `Exit Sub`/`Exit Function`, not into `_Err`
 - [ ] Error message includes `Err.Number`, `Err.Description`, and `Erl`
+- [ ] `Err.Number`/`Err.Description` captured into locals **before** any
+      cleanup or `ExitMethod`; the re-raise uses the captured values (the
+      original number when propagating), never `Err.Number`/`Err.Description`
+      read after cleanup
 - [ ] Cleanup is performed before `Err.Raise` (or before `MsgBoxCritical` in
       MsgBox style)
 - [ ] `ExitMethod` is called in both labels

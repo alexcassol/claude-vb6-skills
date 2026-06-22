@@ -59,13 +59,16 @@ GetActiveCustomer_Exit:
         Exit Function
 
 GetActiveCustomer_Err:
-        Dim sGetActiveCustomer_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lGetActiveCustomer_ErrNum As Long
+        Dim sGetActiveCustomer_Err    As String
+        lGetActiveCustomer_ErrNum = Err.Number
         sGetActiveCustomer_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         ' cleanup
         ExitMethod "modDB", "GetActiveCustomer"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
+        Err.Raise lGetActiveCustomer_ErrNum, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
     '</EhFooter>
 End Function
 ```
@@ -106,12 +109,15 @@ externally (email, ticket):
 
 ```vb
 GetActiveCustomer_Err:
-        Dim sGetActiveCustomer_Err As String
+        ' Capture Err FIRST — the TraceMethod and ExitMethod calls below reset the Err object
+        Dim lGetActiveCustomer_ErrNum As Long
+        Dim sGetActiveCustomer_Err    As String
+        lGetActiveCustomer_ErrNum = Err.Number
         sGetActiveCustomer_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
         sGetActiveCustomer_Err = sGetActiveCustomer_Err & vbCrLf & TraceMethod()
 
         ExitMethod "modDB", "GetActiveCustomer"
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
+        Err.Raise lGetActiveCustomer_ErrNum, "SampleApp.modDB.GetActiveCustomer", sGetActiveCustomer_Err
 ```
 
 **Do not** embed `TraceMethod()` in every handler. In re-raise chains

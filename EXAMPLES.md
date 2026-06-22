@@ -134,7 +134,10 @@ LoadProduct_Exit:
         Exit Sub
 
 LoadProduct_Err:
-        Dim sLoadProduct_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lLoadProduct_ErrNum As Long
+        Dim sLoadProduct_Err    As String
+        lLoadProduct_ErrNum = Err.Number
         sLoadProduct_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         If Not objRs Is Nothing Then
@@ -143,7 +146,7 @@ LoadProduct_Err:
         End If
         ExitMethod "modProduct", "LoadProduct"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modProduct.LoadProduct", sLoadProduct_Err
+        Err.Raise lLoadProduct_ErrNum, "SampleApp.modProduct.LoadProduct", sLoadProduct_Err
     '</EhFooter>
 End Sub
 ```
@@ -331,14 +334,17 @@ SearchCustomerByName_Exit:
         Exit Function
 
 SearchCustomerByName_Err:
-        Dim sSearchCustomerByName_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lSearchCustomerByName_ErrNum As Long
+        Dim sSearchCustomerByName_Err    As String
+        lSearchCustomerByName_ErrNum = Err.Number
         sSearchCustomerByName_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         Set objCmd = Nothing
         Set objRs = Nothing
         ExitMethod "modDB", "SearchCustomerByName"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.SearchCustomerByName", sSearchCustomerByName_Err
+        Err.Raise lSearchCustomerByName_ErrNum, "SampleApp.modDB.SearchCustomerByName", sSearchCustomerByName_Err
     '</EhFooter>
 End Function
 ```
@@ -401,7 +407,10 @@ GetCustomerName_Exit:
         Exit Function
 
 GetCustomerName_Err:
-        Dim sGetCustomerName_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lGetCustomerName_ErrNum As Long
+        Dim sGetCustomerName_Err    As String
+        lGetCustomerName_ErrNum = Err.Number
         sGetCustomerName_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
 
         If Not objRs Is Nothing Then
@@ -411,7 +420,7 @@ GetCustomerName_Err:
         Set objCmd = Nothing
         ExitMethod "modDB", "GetCustomerName"
 
-        Err.Raise vbObjectError + 100, "SampleApp.modDB.GetCustomerName", sGetCustomerName_Err
+        Err.Raise lGetCustomerName_ErrNum, "SampleApp.modDB.GetCustomerName", sGetCustomerName_Err
     '</EhFooter>
 End Function
 ```
@@ -497,10 +506,13 @@ DoWork_Exit:
         Exit Sub
 
 DoWork_Err:
-        Dim sDoWork_Err As String
+        ' Capture Err FIRST — the ExitMethod below resets the Err object
+        Dim lDoWork_ErrNum As Long
+        Dim sDoWork_Err    As String
+        lDoWork_ErrNum = Err.Number
         sDoWork_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
         ExitMethod "modX", "DoWork"
-        Err.Raise vbObjectError + 100, "SampleApp.modX.DoWork", sDoWork_Err
+        Err.Raise lDoWork_ErrNum, "SampleApp.modX.DoWork", sDoWork_Err
     '</EhFooter>
 End Sub
 ```
@@ -580,11 +592,14 @@ ProcessOrder_Exit:
         Exit Sub
 
 ProcessOrder_Err:
-        Dim sProcessOrder_Err As String
+        ' Capture Err FIRST — the cleanup and ExitMethod below reset the Err object
+        Dim lProcessOrder_ErrNum As Long
+        Dim sProcessOrder_Err    As String
+        lProcessOrder_ErrNum = Err.Number
         sProcessOrder_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
         Set objCustomer = Nothing
         ExitMethod "modOrder", "ProcessOrder"
-        Err.Raise vbObjectError + 100, "SampleApp.modOrder.ProcessOrder", sProcessOrder_Err
+        Err.Raise lProcessOrder_ErrNum, "SampleApp.modOrder.ProcessOrder", sProcessOrder_Err
     '</EhFooter>
 End Sub
 ```

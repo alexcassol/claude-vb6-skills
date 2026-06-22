@@ -77,8 +77,10 @@ codebases. Some details vary per project:
   (`fg_isNull`, `MsgBoxCritical`, `IsValidCNPJ`, etc.). Your project's
   helpers may have different names — point Claude at your actual utility
   module when relevant.
-- **CSEH offset numbering**: examples use `vbObjectError + 100`. Allocate
-  ranges however your team prefers (per-procedure, per-category, etc.).
+- **CSEH offset numbering**: when a procedure *originates* an error it uses
+  `vbObjectError + <offset>` (a re-raised/propagated error keeps its original
+  `Err.Number`). Allocate offset ranges however your team prefers
+  (per-procedure, per-category, etc.).
 - **Trace pattern**: the `modLog.bas` reference is self-contained and
   copy-paste ready, but assumes `Microsoft Scripting Runtime` is referenced
   and an `fg_InIDE()` function exists. Both are described in the skill.

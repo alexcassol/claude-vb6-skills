@@ -104,11 +104,14 @@ DoWork_Exit:
         Exit Function
 
 DoWork_Err:
-        Dim sDoWork_Err As String
+        ' Capture Err FIRST — the cleanup/ExitMethod below reset the Err object
+        Dim lDoWork_ErrNum As Long
+        Dim sDoWork_Err    As String
+        lDoWork_ErrNum = Err.Number
         sDoWork_Err = "Error: " & Err.Number & " - " & Err.Description & " (" & Erl & ")"
         ' cleanup
         ExitMethod "modX", "DoWork"
-        Err.Raise vbObjectError + 100, "<App>.modX.DoWork", sDoWork_Err
+        Err.Raise lDoWork_ErrNum, "<App>.modX.DoWork", sDoWork_Err
     '</EhFooter>
 End Function
 ```
@@ -116,6 +119,10 @@ End Function
 Rules:
 
 - Line numbering: start at 100, increment by 5, executable lines only
+- Capture `Err.Number`/`Err.Description` into locals as the **first** statements
+  of the `_Err` handler — any statement after (cleanup, `ExitMethod`, object
+  teardown) resets `Err`. Re-raise the **original** number when propagating;
+  reserve `vbObjectError + offset` for errors you originate
 - Cleanup before `Err.Raise` (everything after is unreachable)
 - `ExitMethod` called in **both** `_Exit` and `_Err`
 - `On Error Resume Next` is forbidden outside cleanup/dispose
