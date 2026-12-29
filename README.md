@@ -88,6 +88,14 @@ codebases. Some details vary per project:
 Project-specific overrides go in `CLAUDE.md` (the section marked
 "Project-specific overrides" at the bottom).
 
+## Related
+
+[VB6 Form Designer](https://vb6.cassol.dev/?from=github) is a VS Code extension
+by the same author. It opens `.frm` files in a visual designer and, on save,
+writes only the lines you changed. It is a paid extension with a 15-day trial,
+available on the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=alexcassol.vscode-vb6-designer).
+
 ## Repository layout
 
 ```
